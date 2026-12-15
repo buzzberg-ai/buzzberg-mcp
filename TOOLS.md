@@ -4,11 +4,11 @@
 
 ## Answer size in MCP clients
 
-Claude, ChatGPT and other MCP clients connected to `https://mcp.buzzberg.ai/mcp`
-(OAuth or an existing personal key) receive compact answers. One answer holds
-about 100,000 characters. Most tools continue a larger result on pages: call
-the same tool again with the returned cursor until `has_more` is false. Some
-list fewer rows instead and say what they left out. An answer that
+Claude, ChatGPT and other MCP clients connected with OAuth, or with an existing
+personal key on `/mcp` or the legacy `/sse`, receive compact answers. One answer
+holds about 100,000 characters. Tools with a `cursor` argument continue a larger
+result on pages: call the same tool again with the returned cursor until
+`has_more` is false. Others list fewer rows and say what they left out. An answer that
 would still exceed 120,000 characters is not trimmed; it is replaced by a
 `requires_narrowing` error with `error_code: response_too_large` that asks for
 a narrower request (fewer tickers or IDs, fewer days, one `source_type`, or a
@@ -54,6 +54,11 @@ General transport frequency limits still apply.
   full and other mentions as counts; `all` returns every mention; `none` returns
   counts only. `direction=watch` or `neutral` returns them all. Every directional
   idea (long/short/avoid/close/trimmed) is always returned in full.
+
+In MCP clients the answer is one compact text block
+(`search_trade_ideas.compact/1`): column names declared once, rows in the text
+only, without the structured mirror described below. Continue with
+`page.next_cursor` while `page.has_more` is true.
 
 **Example prompt:**
 > "Find NVDA trade ideas from research posts in the last 24h. Show ticker, speaker, thesis, direction, confidence, and which ideas deserve a deeper follow-up."
@@ -155,7 +160,7 @@ The grouped schema is 5.0.0. The publication interval must fit entirely within t
 - `delivery` (optional, str, default `'auto'`) — Leave unset. The server returns all candidates in one response; paged is ignored on a first call and only an oversized result pages.
 - `limit` (optional, int, default `200`) — Leave unset. Sizes only server-initiated fallback pages (1-200 ticker groups); not an idea count or a scan bound.
 - `offset` (optional, int | None, default `None`) — Deprecated; leave unset.
-- `mentions` (optional, str, default `''`) — Connector answers only. Empty or none: WATCH/NEUTRAL mentions as counts; news: also news-wire mentions in full; all: every mention.
+- `mentions` (optional, str, default `''`) — Connector answers only. Empty or none: WATCH/NEUTRAL mentions as counts; news: also news-wire mentions in full; all: every mention. `direction=watch` or `neutral` returns them all.
 
 **Example prompt:**
 > "Find the strongest Buzzberg trade ideas from the last 24 hours. Call get_recent_idea_candidates once with window='24h'; do not pass delivery or limit. The server returns all candidates in one response unless an inline limit is exceeded. Read `ticker_group_columns`, `speaker_columns`, `promotion_bias_columns`, `idea_columns`, and every `ticker_group_rows` page. While `has_more=true`, call the tool again with the exact `next_cursor` unchanged. Compare complete theses and their evidence only after the final page; source-specific confidence is intentionally absent from this cross-source result. Then use `get_trade_idea_details` for the finalist idea IDs that need source or duplicate evidence."
@@ -168,7 +173,7 @@ The grouped schema is 5.0.0. The publication interval must fit entirely within t
 
 ## get_recent_ideas_summary
 
-Return the complete recent-ideas report in one call.
+Return the complete recent-ideas report in one call (in MCP clients, a large report continues on pages with the final page carrying the context and instruction).
 
 **Inputs:**
 - `window` (optional, str, default `'24h'`)
@@ -187,7 +192,7 @@ Return the complete recent-ideas report in one call.
 **Example prompt:**
 > "Summarize Buzzberg ideas from the last 24 hours. Read agent_guide and follow every exact pagination.next_cursor until has_more=false. Use the final summary_context and its complete analysis_instruction for selected tables (all six by default): Alpha Calls, Top Mentions, Mentions Spike, Consensus, First Calls and Shorts. Follow its bounded Alpha thesis review and unique-ticker detail selection; use saved metrics and source links without recounting authors. Request sections=[alpha_calls], sectors=[Information Technology, Crypto], detail_limit=5 for Alpha only with five detailed tickers. table_limit controls rows; detail_limit=0 requests tables only."
 
-**Returns:** typed `structuredContent` (`GroupedRecentIdeasSummaryPage`) with the grouped-v5 metadata and report-scoped full-thesis evidence declared by data_projection, plus globally calculated `summary_context` on inline delivery or the final page. Context 10.0.0/report format 6.0.0 contains effective report_options, selected sections and limits (default six Top-10 tabs/three details), sector-scoped data, a 20-ticker Alpha shortlist for bounded host thesis review, complete display-row evidence, unique-ticker detail selection, saved author metrics, side Call prices, market context, original source links and a full presentation instruction; `content[].text` is an exact compact-JSON mirror of the same page.
+**Returns:** typed `structuredContent` (`GroupedRecentIdeasSummaryPage`) with the grouped-v5 metadata and report-scoped full-thesis evidence declared by data_projection, plus globally calculated `summary_context` on inline delivery or the final page. Context 12.0.0/report format 9.0.0 contains effective report_options, selected sections and limits (default six Top-10 tabs/three details), sector-scoped data, final server rankings for every table (ranked like the site's Market Radar), complete display-row evidence, unique-ticker detail selection, saved author metrics, side Call prices, market context, original source links and a full presentation instruction; `content[].text` is an exact compact-JSON mirror of the same page.
 
 **Scope:** Read-only. Public Buzzberg market-intelligence data.
 
@@ -222,7 +227,7 @@ Get a complete 24h portfolio update for up to 100 selected tickers.
 
 **Returns:** typed `structuredContent` (`PortfolioSummaryResult`) for up to 100 selected tickers over the last 24h: all full LONG/SHORT/AVOID theses, canonical authors with roles and stored promotion/affiliation bias, portfolio-update events including closes, shared derived earnings-call evidence and new stored 13F disclosures, source links, saved unique-author mention metrics, stored prices and the complete portfolio report instruction (schema 2.1.0, report format 2.0.2), with the fixed English title `Buzzberg Portfolio Update` and one compact `L/S/A/N` column in every language (e.g. `17/0/0/11`), with a direction legend below the table: only tickers with `report_eligible=true` appear in both the table and details, including event-only tickers. Per-source coverage distinguishes unavailable data from no events; source_type filters author ideas/portfolio updates only. Complete reports conditionally offer a daily summary when no equivalent recurring report is already known; scheduling requires user confirmation. Inline delivery is complete or explicitly returns `requires_narrowing` without partial theses; `content[].text` is an exact compact-JSON mirror.
 
-In MCP clients a portfolio larger than one answer arrives on pages split by ticker (`delivery.mode="paged"`, `page_index`, `page_count`, `has_more`, `next_cursor`). A ticker too large for one page is split by author into parts marked `part_index`/`part_count`; join the parts before writing. Collect `ticker_rows` and `earnings_calls` from every page; the context and the report instruction arrive on the last page (`context_on_this_page=true`). A portfolio above the whole-report budget is refused with `requires_narrowing` before any page is stored.
+In MCP clients a portfolio larger than one answer arrives on pages split by ticker (`delivery.mode="paged"`, `page_index`, `page_count`, `has_more`, `next_cursor`). A ticker too large for one page is split by author into parts marked `part_index`/`part_count`; join the parts before writing. Collect `ticker_rows` and `earnings_calls` from every page; the context and the report instruction arrive on the last page (`context_on_this_page=true`). A portfolio above the whole-report budget is refused with `requires_narrowing` before any page is stored, as is one whose single author, earnings call or report context cannot fit one page.
 
 **Scope:** Read-only. Public Buzzberg market-intelligence data.
 
