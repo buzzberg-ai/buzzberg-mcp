@@ -1,5 +1,28 @@
 # Changelog
 
+## Answers that fit MCP clients - 2026-12-15
+
+- One answer to an MCP client (Claude, ChatGPT and other clients on
+  `https://mcp.buzzberg.ai/mcp`) holds about 100,000 characters; larger
+  results continue on pages, or list fewer rows and say what they left out. An answer that would exceed 120,000 characters is
+  replaced by a `requires_narrowing` error with `error_code: response_too_large`.
+- `get_portfolio_summary` adds `cursor`: a larger portfolio arrives on pages
+  split by ticker, with the context and instruction on the last page.
+  Continuations are free of the 10-per-day portfolio allowance. Schema 2.1.0
+  (unchanged) gains the optional paging fields and `part_index`/`part_count`
+  for a ticker split by author.
+- `search_trade_ideas` and `get_recent_idea_candidates` add `mentions`: MCP
+  clients receive every directional idea in full and WATCH/NEUTRAL mentions as
+  counts unless `mentions` asks for them (`search_trade_ideas` keeps news-wire
+  mentions in full by default).
+- `compare_speakers` lists as many speakers as fit one answer and states how
+  many with fewer mentions it left out.
+- `save_trade_idea` saves to the signed-in Buzzberg account; its error without
+  an account now asks to sign in instead of pointing to the retired key page.
+- Refresh `tools_manifest.json` and the short descriptions of
+  `get_recent_ideas_summary`, `get_top_speaker_signals` and
+  `read_ticker_content`.
+
 ## Out of beta - 2026-10-17
 
 - The hosted Buzzberg MCP server is no longer labeled beta: README, INSTALL,

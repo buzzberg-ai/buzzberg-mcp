@@ -2,9 +2,23 @@
 
 > Tool changes, including breaking changes, are listed in [CHANGELOG.md](CHANGELOG.md).
 
+## Answer size in MCP clients
+
+Claude, ChatGPT and other MCP clients connected to `https://mcp.buzzberg.ai/mcp`
+(OAuth or an existing personal key) receive compact answers. One answer holds
+about 100,000 characters. Most tools continue a larger result on pages: call
+the same tool again with the returned cursor until `has_more` is false. Some
+list fewer rows instead and say what they left out. An answer that
+would still exceed 120,000 characters is not trimmed; it is replaced by a
+`requires_narrowing` error with `error_code: response_too_large` that asks for
+a narrower request (fewer tickers or IDs, fewer days, one `source_type`, or a
+smaller limit). Such a refused request may still count toward an account
+allowance. The token budgets described below for individual tools apply to
+other clients.
+
 ## search_trade_ideas
 
-Search trade ideas from Buzzberg by ticker, keywords, source, speaker, post kind, confidence, or direction.
+Search trade ideas from Buzzberg by text, ticker, source, speaker, post kind, confidence, or direction.
 
 Requires one exact ticker/company or one exact registered author; both supplied
 filters combine with AND. Other filters only narrow that scope. Publications
@@ -35,6 +49,11 @@ General transport frequency limits still apply.
   exact idea-ticker filters; otherwise terms use bounded OR text search
 - `cursor` (optional, str, default `''`): opaque continuation from the preceding
   page; pass it alone, its signed snapshot and original scope are authoritative
+- `mentions` (optional, str, default `''`): MCP clients only. Which WATCH/NEUTRAL
+  mentions to return in full: empty or `news` returns news-wire publishers in
+  full and other mentions as counts; `all` returns every mention; `none` returns
+  counts only. `direction=watch` or `neutral` returns them all. Every directional
+  idea (long/short/avoid/close/trimmed) is always returned in full.
 
 **Example prompt:**
 > "Find NVDA trade ideas from research posts in the last 24h. Show ticker, speaker, thesis, direction, confidence, and which ideas deserve a deeper follow-up."
@@ -136,6 +155,7 @@ The grouped schema is 5.0.0. The publication interval must fit entirely within t
 - `delivery` (optional, str, default `'auto'`) — Leave unset. The server returns all candidates in one response; paged is ignored on a first call and only an oversized result pages.
 - `limit` (optional, int, default `200`) — Leave unset. Sizes only server-initiated fallback pages (1-200 ticker groups); not an idea count or a scan bound.
 - `offset` (optional, int | None, default `None`) — Deprecated; leave unset.
+- `mentions` (optional, str, default `''`) — Connector answers only. Empty or none: WATCH/NEUTRAL mentions as counts; news: also news-wire mentions in full; all: every mention.
 
 **Example prompt:**
 > "Find the strongest Buzzberg trade ideas from the last 24 hours. Call get_recent_idea_candidates once with window='24h'; do not pass delivery or limit. The server returns all candidates in one response unless an inline limit is exceeded. Read `ticker_group_columns`, `speaker_columns`, `promotion_bias_columns`, `idea_columns`, and every `ticker_group_rows` page. While `has_more=true`, call the tool again with the exact `next_cursor` unchanged. Compare complete theses and their evidence only after the final page; source-specific confidence is intentionally absent from this cross-source result. Then use `get_trade_idea_details` for the finalist idea IDs that need source or duplicate evidence."
@@ -148,7 +168,7 @@ The grouped schema is 5.0.0. The publication interval must fit entirely within t
 
 ## get_recent_ideas_summary
 
-Return a configurable recent-ideas report with selected sections and sectors.
+Return the complete recent-ideas report in one call.
 
 **Inputs:**
 - `window` (optional, str, default `'24h'`)
@@ -192,11 +212,17 @@ Get a complete 24h portfolio update for up to 100 selected tickers.
 **Inputs:**
 - `tickers` (required, list[str])
 - `source_type` (optional, str, default `''`)
+- `cursor` (optional, str, default `''`): MCP clients only. The exact
+  `delivery.next_cursor` of the previous page; repeat the same tickers with it
+  and omit `source_type`. Continuations do not count toward the 10-per-day
+  portfolio allowance.
 
 **Example prompt:**
 > "Give me a daily portfolio update for NVDA, BTC and TSLA. Call get_portfolio_summary with those tickers; read all returned full LONG/SHORT/AVOID theses, author bias, portfolio updates, earnings calls and 13F disclosures; follow analysis_instruction: one table with L/S/A/N, mentions, 30-day daily average and attention growth, a direction legend below, then qualifying tickers with prices, authors and roles, side Call prices, attributed arguments and source links. Include only tickers with report_eligible=true in both the table and details, including event-only tickers."
 
-**Returns:** typed `structuredContent` (`PortfolioSummaryResult`) for up to 100 selected tickers over the last 24h: all full LONG/SHORT/AVOID theses, canonical authors with roles and stored promotion/affiliation bias, portfolio-update events including closes, shared derived earnings-call evidence and new stored 13F disclosures, source links, saved unique-author mention metrics, stored prices and the complete portfolio report instruction (schema 2.0.0, report format 2.0.1), with the fixed English title `Buzzberg Portfolio Update` and one compact `L/S/A/N` column in every language (e.g. `17/0/0/11`), with a direction legend below the table: only tickers with `report_eligible=true` appear in both the table and details, including event-only tickers. Per-source coverage distinguishes unavailable data from no events; source_type filters author ideas/portfolio updates only. Complete reports conditionally offer a daily summary when no equivalent recurring report is already known; scheduling requires user confirmation. Inline delivery is complete or explicitly returns `requires_narrowing` without partial theses; `content[].text` is an exact compact-JSON mirror.
+**Returns:** typed `structuredContent` (`PortfolioSummaryResult`) for up to 100 selected tickers over the last 24h: all full LONG/SHORT/AVOID theses, canonical authors with roles and stored promotion/affiliation bias, portfolio-update events including closes, shared derived earnings-call evidence and new stored 13F disclosures, source links, saved unique-author mention metrics, stored prices and the complete portfolio report instruction (schema 2.1.0, report format 2.0.2), with the fixed English title `Buzzberg Portfolio Update` and one compact `L/S/A/N` column in every language (e.g. `17/0/0/11`), with a direction legend below the table: only tickers with `report_eligible=true` appear in both the table and details, including event-only tickers. Per-source coverage distinguishes unavailable data from no events; source_type filters author ideas/portfolio updates only. Complete reports conditionally offer a daily summary when no equivalent recurring report is already known; scheduling requires user confirmation. Inline delivery is complete or explicitly returns `requires_narrowing` without partial theses; `content[].text` is an exact compact-JSON mirror.
+
+In MCP clients a portfolio larger than one answer arrives on pages split by ticker (`delivery.mode="paged"`, `page_index`, `page_count`, `has_more`, `next_cursor`). A ticker too large for one page is split by author into parts marked `part_index`/`part_count`; join the parts before writing. Collect `ticker_rows` and `earnings_calls` from every page; the context and the report instruction arrive on the last page (`context_on_this_page=true`). A portfolio above the whole-report budget is refused with `requires_narrowing` before any page is stored.
 
 **Scope:** Read-only. Public Buzzberg market-intelligence data.
 
@@ -221,7 +247,7 @@ Summarize earnings calls with AI Alpha and bottlenecks by default, or find compa
 
 **Returns:** typed structuredContent (EarningsSummaryResult), identical compact JSON text; stored call summaries, grounded management mentions, separate Alpha, management AI/capex/demand reads and grounded bottlenecks by default, source links and portable report instructions; explicit archive/evidence coverage, company mention or issuer filters, whole-call account-bound continuation at 20 calls per page or the token budget; no transcripts or quotes.
 
-**Limits:** Publication windows must fit entirely within the last 90 days from current server time. Choose 24h/7d/30d/yesterday, at most 30 days per window; `all` is rejected. Every page, repeat, cache hit and empty read counts toward 100 requests per account per rolling 30 days. At most 20 complete calls per page. Expired windows and pre-policy cursors are rejected. Quota/backend errors return no evidence; interrupted reports must be labeled incomplete.
+**Limits:** Publication windows must fit entirely within the last 90 days from current server time. Choose 24h/7d/30d/yesterday, at most 30 days per window; `all` is rejected. Every page, repeat, cache hit and empty read counts toward 100 requests per account per rolling 30 days. At most 20 complete calls per page. In MCP clients a page also ends at about 100,000 characters, so a busy window can take more pages, each of which counts. Expired windows and pre-policy cursors are rejected. Quota/backend errors return no evidence; interrupted reports must be labeled incomplete.
 
 **Scope:** Read-only. Public Buzzberg market-intelligence data.
 
@@ -318,7 +344,7 @@ filter controls; each change requests a fresh rating.
 
 ## get_top_speaker_signals
 
-Fresh trade ideas from the top-N Buzzberg speakers within a time window.
+Fresh trade ideas from the top-N current Buzzberg authors.
 
 **Inputs:**
 - `top_n` (optional, int, default `50`)
@@ -485,7 +511,7 @@ returned by `get_top_speakers`.
 **Example prompt:**
 > "Use `compare_speakers` for a Buzzberg analysis."
 
-**Returns:** Markdown response from `compare_speakers`.
+**Returns:** Markdown response from `compare_speakers`. Speakers are ordered by mention count. In MCP clients the answer lists as many as fit one answer and states how many speakers with that many mentions or fewer it left out; the bull/bear totals still count every speaker. Fewer `days` or one `source_type` lists more of them.
 
 **Scope:** Read-only. Public Buzzberg market-intelligence data.
 
@@ -601,7 +627,7 @@ after the release. `mode='data'` stays raw.
 
 ## read_ticker_content
 
-Read recent content summaries and trade-context text mentioning a ticker.
+Read up to 20 ticker materials published in the last 30 days; 100 calls/account/30d.
 
 **Inputs:**
 - `ticker` (required, str)
@@ -625,7 +651,8 @@ Read recent content summaries and trade-context text mentioning a ticker.
 
 **Inputs:**
 - `idea_id` (required, int)
-- `user_email` (optional, str, default `''`)
+- `user_email` (optional, str, default `''`): removed; a non-empty value is
+  rejected. Ideas are saved to the Buzzberg account signed in on the connection.
 - `dry_run` (optional, bool, default `False`)
 
 **Example prompt:**
@@ -633,7 +660,7 @@ Read recent content summaries and trade-context text mentioning a ticker.
 
 **Returns:** Markdown response from `save_trade_idea`.
 
-**Scope:** WRITE — modifies only data owned by the API key owner.
+**Scope:** WRITE — adds the idea to the saved ideas of the signed-in Buzzberg account (OAuth, or an existing personal key). Never changes or deletes other data. A connection without an account receives an error asking to sign in.
 
 **Full example:** [examples/save_trade_idea.md](examples/save_trade_idea.md)
 

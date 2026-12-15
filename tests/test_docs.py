@@ -179,7 +179,7 @@ def test_recent_candidate_manifest_uses_cursor_pagination():
     parameters = {param["name"]: param for param in recent["parameters"]}
     assert tuple(parameters) == (
         "window", "cursor", "as_of", "source_type",
-        "direction", "delivery", "limit", "offset",
+        "direction", "delivery", "limit", "offset", "mentions",
     )
     assert parameters["cursor"]["default"] == ""
     assert parameters["as_of"]["default"] == ""
@@ -279,7 +279,7 @@ def test_grouped_recent_idea_workflow_is_public_and_cursor_complete():
 
     assert tuple(parameters) == (
         "window", "cursor", "as_of", "source_type",
-        "direction", "delivery", "limit", "offset",
+        "direction", "delivery", "limit", "offset", "mentions",
     )
     assert grouped["returns"] == "GroupedRecentIdeasColumnarPage"
     assert details["returns"] == "TradeIdeaDetailsBatch"
@@ -350,7 +350,7 @@ def test_portfolio_summary_is_a_separate_complete_daily_contract():
     tool = next(t for t in manifest["tools"] if t["name"] == "get_portfolio_summary")
     assert tool["scope"] == "read"
     assert tool["returns"] == "PortfolioSummaryResult"
-    assert [p["name"] for p in tool["parameters"]] == ["tickers", "source_type"]
+    assert [p["name"] for p in tool["parameters"]] == ["tickers", "source_type", "cursor"]
     assert tool["parameters"][0]["required"] is True
     example = (ROOT / "examples/get_portfolio_summary.md").read_text()
     assert "requires_narrowing" in example
