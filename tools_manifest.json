@@ -64,6 +64,12 @@
           "type": "str",
           "required": false,
           "default": ""
+        },
+        {
+          "name": "mentions",
+          "type": "str",
+          "required": false,
+          "default": ""
         }
       ],
       "returns": "str",
@@ -218,6 +224,13 @@
           "required": false,
           "default": null,
           "description": "Deprecated; leave unset."
+        },
+        {
+          "name": "mentions",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "description": "Connector answers only. Empty or none: WATCH/NEUTRAL mentions as counts; news: also news-wire mentions in full; all: every mention."
         }
       ],
       "returns": "GroupedRecentIdeasColumnarPage",
@@ -237,7 +250,8 @@
           "name": "cursor",
           "type": "str",
           "required": false,
-          "default": ""
+          "default": "",
+          "description": "Leave empty on the first call. Only the exact pagination.next_cursor of a response with has_more=true, sent alone."
         },
         {
           "name": "as_of",
@@ -261,19 +275,22 @@
           "name": "delivery",
           "type": "str",
           "required": false,
-          "default": "auto"
+          "default": "auto",
+          "description": "Leave unset. The server returns the complete report in one response; paged is ignored on a first call and only an oversized report pages."
         },
         {
           "name": "limit",
           "type": "int",
           "required": false,
-          "default": 200
+          "default": 200,
+          "description": "Leave unset. Sizes only rare server-initiated fallback pages (1-200 ticker groups); not table rows or a scan bound."
         },
         {
           "name": "offset",
           "type": "int | None",
           "required": false,
-          "default": null
+          "default": null,
+          "description": "Deprecated; leave unset."
         },
         {
           "name": "sections",
@@ -301,7 +318,7 @@
         }
       ],
       "returns": "GroupedRecentIdeasSummaryPage",
-      "summary": "Return a configurable recent-ideas report with selected sections and sectors."
+      "summary": "Return the complete recent-ideas report in one call."
     },
     {
       "name": "get_market_summary",
@@ -353,6 +370,12 @@
         },
         {
           "name": "source_type",
+          "type": "str",
+          "required": false,
+          "default": ""
+        },
+        {
+          "name": "cursor",
           "type": "str",
           "required": false,
           "default": ""
@@ -587,7 +610,7 @@
         }
       ],
       "returns": "str",
-      "summary": "Fresh trade ideas from the top-N Buzzberg speakers within a time window."
+      "summary": "Fresh trade ideas from the top-N current Buzzberg authors."
     },
     {
       "name": "get_sentiment",
@@ -953,7 +976,7 @@
         }
       ],
       "returns": "str",
-      "summary": "Read recent content summaries and trade-context text mentioning a ticker."
+      "summary": "Read up to 20 ticker materials published in the last 30 days; 100 calls/account/30d."
     },
     {
       "name": "save_trade_idea",

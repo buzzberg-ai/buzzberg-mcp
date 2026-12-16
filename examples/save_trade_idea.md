@@ -23,4 +23,6 @@ Actual write:
 }
 ```
 
-This write tool saves only to the account that owns the MCP API key.
+This write tool saves only to the Buzzberg account signed in on the connection
+(OAuth, or an existing personal key). Without an account it returns an error
+asking to sign in.
