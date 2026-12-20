@@ -5,6 +5,10 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Buzzberg MCP connector](https://glama.ai/mcp/connectors/ai.buzzberg/mcp/badges/score.svg)](https://glama.ai/mcp/connectors/ai.buzzberg/mcp)
 
+![An AI assistant answers "What are the top-ranked authors buying for the first time this week?" with five first calls read through Buzzberg MCP: ticker, direction, author and rank, thesis, source and entry price](https://raw.githubusercontent.com/buzzberg-ai/buzzberg-mcp/main/docs/buzzberg-mcp-demo.gif)
+
+<sub>Real Buzzberg data from December 20, 2026, in an illustrative chat window. Your client draws its own interface.</sub>
+
 > Tool changes, including breaking changes, are listed in
 > [CHANGELOG.md](CHANGELOG.md).
 
