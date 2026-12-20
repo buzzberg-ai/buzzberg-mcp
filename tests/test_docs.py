@@ -498,3 +498,15 @@ def test_candidates_prefer_complete_response_and_only_continue_server_pages():
     calls = [json.loads(raw) for raw in re.findall(r"```json\n(.*?)\n```", example, re.S)]
     assert calls[0] == {"window": "24h"}
     assert set(calls[1]) == {"cursor"}
+
+
+def test_readme_demo_clip_exists_and_sits_above_setup():
+    readme = (ROOT / "README.md").read_text()
+    url = ("https://raw.githubusercontent.com/buzzberg-ai/buzzberg-mcp/main/"
+           "docs/buzzberg-mcp-demo.gif")
+
+    assert readme.count(url) == 1
+    assert readme.index(url) < readme.index("## Connect Your AI Agent")
+    clip = ROOT / "docs" / "buzzberg-mcp-demo.gif"
+    assert clip.read_bytes()[:6] in (b"GIF87a", b"GIF89a")
+    assert clip.stat().st_size < 1_000_000
